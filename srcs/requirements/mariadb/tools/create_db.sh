@@ -5,7 +5,7 @@ set -eu
 DB_ROOT=$(cat /run/secrets/db_root_password)
 DB_PASS=$(cat /run/secrets/db_password)
 
-mkdir -p /run/mysqld /run/mysqld
+mkdir -p /var/lib/mysql /run/mysqld
 chown -R mysql:mysql /var/lib/mysql /run/mysqld
 
 if [ ! -d "/var/lib/mysql/mysql" ]; then
@@ -14,35 +14,12 @@ if [ ! -d "/var/lib/mysql/mysql" ]; then
     mariadb-install-db --user=mysql --datadir=/var/lib/mysql
 fi
 
-echo "Starting temporary MariaDB server..."
+if [ ! -d "/var/lib/mysql/${DB_NAME}" ]; then
+    echo "Creating database and users..."
 
-mysqld --user=mysql --datadir=/var/lib/mysql --skip-networking &
-pid="$!"
+    mariadbd --user=mysql --datadir=/var/lib/mysql --bootstrap << EOF
+FLUSH PRIVILEGES;
 
-echo "Waiting for MariaDB..."
-
-attempt=0
-max_attempts=10
-
-until timeout 2 mariadb-admin -u root -p"${DB_ROOT}" ping --silent; do
-
-    attempt=$((attempt + 1))
-
-    if [ "$attempt" -ge "$max_attempts" ]; then
-        echo "Error: MariaDB is unavailable." >&2
-        exit 1
-    fi
-    sleep 1
-done
-
-echo "Checking database..."
-
-if mariadb -u root -p"${DB_ROOT}" -e "USE \`${DB_NAME}\`;" 2>/dev/null; then
-	echo "Database ${DB_NAME} already exists."
-else
-	echo "Creating database and user..."
-
-	mariadb -u root -p"${DB_ROOT}" << EOF
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\`;
 
 CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASS}';
@@ -55,13 +32,10 @@ ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT}';
 
 FLUSH PRIVILEGES;
 EOF
+
+else
+    echo "Database ${DB_NAME} already exists."
 fi
-
-echo "Stopping temporary MariaDB server..."
-
-mariadb-admin -u root -p"${DB_ROOT}" shutdown
-
-wait "$pid"
 
 echo "Starting MariaDB..."
 
