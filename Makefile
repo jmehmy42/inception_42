@@ -13,11 +13,11 @@ down:
 
 clean:
 	@printf "Stopping & removing ${NAME} containers & images...\n"
-	@$(COMPOSE) down --rmi local
+	@$(COMPOSE) down --rmi all
 
 fclean:
 	@printf "Complete cleanup of ${NAME}...\n"
-	@$(COMPOSE) down --rmi local --volumes
+	@$(COMPOSE) down --rmi all --volumes
 
 dclean:
 	@printf "Deleting data & password... \n"
