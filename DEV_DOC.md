@@ -1,12 +1,16 @@
 # Developer Documentation
 
-## Prerequisites
+## 1. Prerequisites
 
-Before starting the project, install:
+Run this project inside a Linux virtual machine.
+
+Install the following tools:
 
 * Docker
 * Docker Compose
 * Make
+* Git
+* OpenSSL
 
 Check the installation:
 
@@ -14,60 +18,69 @@ Check the installation:
 docker --version
 docker compose version
 make --version
+git --version
+openssl version
 ```
+
+Make sure Docker is running and your user has permission
+to use it. Internet access is needed to build the images.
 
 ---
 
-## Project Setup
+## 2. Project Setup
 
-Clone the repository and enter the project:
+Clone the repository and enter the project directory:
 
 ```bash
-git clone <repository-url>
+git clone <repository-url> inception
 cd inception
 ```
 
-The project uses the following main files:
+### Project Structure
 
 ```text
-Makefile
-srcs/docker-compose.yml
-srcs/.env
-srcs/requirements/
-srcs/secrets/
+inception/
+├── Makefile
+├── README.md
+├── USER_DOC.md
+├── DEV_DOC.md
+├── secrets/
+└── srcs/
+    ├── .env
+    ├── docker-compose.yml
+    ├── tools/
+    │   └── setup.sh
+    └── requirements/
+        ├── nginx/
+        ├── wordpress/
+        └── mariadb/
 ```
+
+The `secrets/` directory and `.env` file are created
+automatically if they do not exist when running `make`.
 
 ### Environment Variables
 
-The `.env` file is located at:
+The `srcs/.env` file contains the project settings.
 
-```text
-srcs/.env
-```
+| Variable | Default value |
+| --- | --- |
+| DOMAIN_NAME | jmehmy.42.fr |
+| NGINX_PORT | 443 |
+| WP_PORT | 9000 |
+| DB_PORT | 3306 |
+| DB_NAME | wordpress |
+| DB_USER | wpuser |
+| DATA_PATH | ${HOME}/data |
+| WP_ADMIN_USER | jmehmy |
 
-It contains configuration such as:
+It also contains the website title and administrator email.
 
-```text
-DOMAIN_NAME
-DB_NAME
-DB_USER
-DATA_PATH
-WP_TITLE
-WP_ADMIN_USER
-WP_ADMIN_EMAIL
-```
-
-Passwords are not stored in `.env`.
+Passwords are not stored in the `.env` file.
 
 ### Secrets
 
-Passwords and TLS files are stored in:
-
-```text
-srcs/secrets/
-```
-
-The secret files include:
+The `secrets/` directory contains:
 
 ```text
 db_password.txt
@@ -78,71 +91,87 @@ jmehmy.42.fr.crt
 jmehmy.42.fr.key
 ```
 
-Secret files must not be committed to a public Git repository.
+The setup script automatically generates the passwords
+and a self-signed TLS certificate.
+
+Docker makes the required secrets available inside
+the containers at:
+
+```text
+/run/secrets/
+```
+
+Never upload passwords or private keys to Git.
+
+Keep the existing secrets when keeping the existing database.
 
 ---
 
-## Build and Launch
+## 3. Build and Start
 
-From the project root:
+From the project root, run:
 
 ```bash
 make
 ```
 
-The Makefile creates the required data directories, builds the Docker images and starts the containers.
+This command:
 
-Docker Compose can also be used directly:
+* Runs the setup script.
+* Creates the environment file and secrets if missing.
+* Creates the data directories.
+* Builds the Docker images.
+* Starts the three containers.
 
-```bash
-docker compose -f srcs/docker-compose.yml --env-file srcs/.env up -d --build
-```
-
-Check the containers:
+Check the running containers:
 
 ```bash
 docker ps
 ```
 
----
+Configure `jmehmy.42.fr` in the `/etc/hosts` file of the
+machine running the browser.
 
-## Makefile Commands
+Use `127.0.0.1` if the browser runs inside the VM,
+or the reachable VM IP when accessing it from another machine.
 
-Start and build the project:
+Open the website:
 
-```bash
-make
+```text
+https://jmehmy.42.fr
 ```
 
-Stop the containers:
-
-```bash
-make down
-```
-
-Remove containers and project images:
-
-```bash
-make clean
-```
-
-Remove everything including persistent data:
-
-```bash
-make fclean
-```
-
-Clean and rebuild:
-
-```bash
-make re
-```
-
-`make fclean` deletes the WordPress and MariaDB data, so it should only be used when a fresh installation is needed.
+A security warning may appear because the project
+uses a self-signed certificate.
 
 ---
 
-## Docker Commands
+## 4. Makefile Commands
+
+| Command | Description |
+| --- | --- |
+| make | Set up, build and start the project. |
+| make down | Stop and remove project containers and network. |
+| make clean | Stop the project and remove local images. |
+| make fclean | Clean the project and remove Docker volumes. |
+| make dclean | Delete stored data and secrets. Stop the project first. |
+| make re | Run fclean and build again. |
+| make status | Show all containers. |
+| make images | Show Docker images. |
+| make resources | Show Docker resources and container status. |
+| make check | Run basic checks on the project files. |
+| make wipe | Attempt to remove all Docker resources on the machine. |
+
+**Warning:**
+
+* `make dclean` deletes website files, database data and secrets.
+* `make wipe` also affects other Docker projects.
+
+Use these commands carefully.
+
+---
+
+## 5. Useful Docker Commands
 
 List running containers:
 
@@ -174,13 +203,24 @@ List networks:
 docker network ls
 ```
 
-Check the Compose project:
+### Docker Compose
+
+Check the project containers:
 
 ```bash
 docker compose -f srcs/docker-compose.yml --env-file srcs/.env ps
 ```
 
-View container logs:
+Build and start the project directly with Docker Compose
+after the setup and data directories have been created:
+
+```bash
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env up -d --build
+```
+
+### Container Logs
+
+Check the logs of each container:
 
 ```bash
 docker logs nginx
@@ -188,106 +228,235 @@ docker logs wordpress
 docker logs mariadb
 ```
 
-Open a shell inside a container when needed:
+### Access a Container
+
+Open a shell inside the WordPress container:
 
 ```bash
-docker exec -it wordpress bash
+docker exec -it wordpress sh
+```
+
+### Access MariaDB
+
+Connect to the database:
+
+```bash
+docker exec -it mariadb mariadb -u root -p
+```
+
+Enter the password from:
+
+```text
+secrets/db_root_password.txt
+```
+
+List the databases:
+
+```sql
+SHOW DATABASES;
+```
+
+Exit MariaDB:
+
+```sql
+EXIT;
 ```
 
 ---
 
-## Volumes and Persistent Data
+## 6. Volumes and Persistent Data
 
-The project uses two Docker named volumes:
+The project uses two named Docker volumes:
 
 ```text
 srcs_db-volume
 srcs_wordpress-volume
 ```
 
-The data is stored on the host at:
+These volumes store their data in directories on the host.
+
+### MariaDB Data
 
 ```text
-/home/jmehmy/data/database
-/home/jmehmy/data/wordpress
-```
-
-### Database data
-
-```text
+Docker volume:
 srcs_db-volume
-        ↓
+
+Host directory:
 /home/jmehmy/data/database
+
+Container directory:
+/var/lib/mysql
 ```
 
-### WordPress files
+### WordPress Files
 
 ```text
+Docker volume:
 srcs_wordpress-volume
-        ↓
+
+Host directory:
 /home/jmehmy/data/wordpress
+
+Container directory:
+/var/www/html
+```
+
+NGINX and WordPress share the WordPress volume.
+
+MariaDB uses the database volume.
+
+### Inspect Volumes
+
+```bash
+docker volume inspect srcs_db-volume
+docker volume inspect srcs_wordpress-volume
 ```
 
 The data remains after:
 
-```bash
-make down
-```
+* Stopping the containers.
+* Removing and recreating the containers.
+* Running make fclean.
+* Rebooting the virtual machine.
 
-or recreating the containers.
-
-Do not use `make fclean` if the persistent data needs to be kept.
+The actual data is deleted when running `make dclean`.
 
 ---
 
-## Rebuilding the Project
+## 7. Rebuild the Project
 
-To rebuild the images without deleting the persistent data:
+### Rebuild Without Deleting Data
 
 ```bash
 make down
 make
 ```
 
-The existing volumes are reused, so the WordPress installation and database remain available.
+The existing website files and database are reused.
 
-For a completely fresh installation:
+### Completely Fresh Installation
 
 ```bash
 make fclean
+make dclean
 make
 ```
 
-This deletes the existing persistent data and creates everything again from the beginning.
+This deletes the existing website, database and secrets.
+
+New passwords and a new certificate are generated.
+
+The `.env` file is kept.
 
 ---
 
-## Project Architecture
+## 8. Project Architecture
 
-The project has three containers:
+The project contains three services:
 
-```text
-NGINX
-  |
-  | HTTPS :443
-  |
-WORDPRESS + PHP-FPM
-  |
-  | MariaDB :3306
-  |
-MARIADB
-```
+* NGINX
+* WordPress with PHP-FPM
+* MariaDB
 
-All containers are connected through the Docker network:
+Each service has its own Dockerfile and container.
+
+All three images are built using `debian:bookworm`.
 
 ```text
-inception
+          Browser
+             |
+             | HTTPS (443)
+             v
+           NGINX
+             |
+             | FastCGI (9000)
+             v
+     WordPress + PHP-FPM
+             |
+             | Database connection (3306)
+             v
+          MariaDB
 ```
 
-Only NGINX exposes a port to the host:
+All containers communicate through the Docker bridge
+network called `inception`.
+
+Docker Compose normally creates it as:
+
+```text
+srcs_inception
+```
+
+Only NGINX publishes a port to the host:
 
 ```text
 443:443
 ```
 
-WordPress and MariaDB communicate internally through the Docker network.
+WordPress and MariaDB use internal ports.
+
+NGINX supports only TLS 1.2 and TLS 1.3.
+
+All three containers are configured to restart on failure.
+
+---
+
+## 9. Change a Service Port
+
+The service ports are configured in:
+
+```text
+srcs/.env
+```
+
+Open the file:
+
+```bash
+nano srcs/.env
+```
+
+For example, change the WordPress port from:
+
+```text
+WP_PORT=9000
+```
+
+To:
+
+```text
+WP_PORT=9001
+```
+
+Or change the MariaDB port from:
+
+```text
+DB_PORT=3306
+```
+
+To:
+
+```text
+DB_PORT=3307
+```
+
+Use an available port.
+
+The startup scripts and configuration use these variables
+to update the internal connections.
+
+Rebuild and restart the project:
+
+```bash
+make down
+make
+```
+
+Check the Docker resources:
+
+```bash
+make resources
+```
+
+Open the website again to check that everything works.
+
+Keep `NGINX_PORT=443` for the mandatory project requirements.
