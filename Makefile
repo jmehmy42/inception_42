@@ -54,6 +54,9 @@ resources:
 		fi; \
 	done
 
+user:
+	docker exec wordpress wp user list --path=/var/www/html --allow-root
+
 wipe:
 	@printf "Wiping ALL docker data...\n"
 	-@docker stop $$(docker ps -qa) 2>/dev/null
@@ -84,4 +87,4 @@ check:
 	@grep -rnE "sleep infinity|tail -f|while true|while :" srcs/ \
 		&& echo "FAIL: infinite loop pattern" || echo "OK: no infinite loops"
 
-.PHONY : all down clean fclean re dclean status images resources wipe check
+.PHONY : all down clean fclean re dclean status images resources wipe check user

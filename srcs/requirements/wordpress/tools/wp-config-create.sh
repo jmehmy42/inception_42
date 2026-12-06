@@ -24,6 +24,7 @@ if [ ! -f /var/www/html/wp-config.php ]; then
 
     wp config set WP_HOME "https://${DOMAIN_NAME}" --path=/var/www/html --allow-root
     wp config set WP_SITEURL "https://${DOMAIN_NAME}" --path=/var/www/html --allow-root
+    wp config shuffle-salts --path=/var/www/html --allow-root
 
 fi
 
