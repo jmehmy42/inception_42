@@ -1,0 +1,85 @@
+# Run from the Inception repository root: make -f Makefile.test test
+SHELL := /bin/bash
+.ONESHELL:
+.DEFAULT_GOAL := test
+DOMAIN ?= jmehmy.42.fr
+COMPOSE = docker compose -f srcs/docker-compose.yml --env-file srcs/.env
+.PHONY: test retry retry-db persistence manual
+
+test:
+	@pass=0; fail=0
+	check() { local label="$$1"; shift; printf '\n--- %s ---\n' "$$label"; if "$$@"; then echo PASS; ((pass+=1)); else echo FAIL; ((fail+=1)); fi; }
+	check 'Git: no tracked secrets or env' bash -c 'git rev-parse --is-inside-work-tree >/dev/null && test -z "$$(git ls-files secrets/ srcs/.env)" && git check-ignore -q srcs/.env && git check-ignore -q secrets/db_password.txt'
+	check 'Git: no secret files in history' bash -c 'git rev-parse --is-inside-work-tree >/dev/null && test -z "$$(git log --all --oneline -- secrets/ srcs/.env)"'
+	check 'Required files' bash -c 'for f in Makefile README.md USER_DOC.md DEV_DOC.md srcs/docker-compose.yml; do test -s "$$f" || exit 1; done'
+	check 'README required headings and first line' bash -c 'head -1 README.md | grep -Eq "^\*This project has been created as part of the 42 curriculum by .+\.\*$$" && for h in Description Instructions Resources; do grep -Eq "^#+ $$h" README.md || exit 1; done'
+	check 'Shell syntax' bash -c 'for f in srcs/tools/setup.sh srcs/requirements/{mariadb/tools/create_db,wordpress/tools/wp-config-create}.sh; do sh -n "$$f" || exit 1; done'
+	check 'Compose configuration' $(COMPOSE) config --quiet
+	check 'No host networking or links (source scan)' bash -c '! grep -Eq "^[[:space:]]*(network_mode:[[:space:]]*host|links:)" srcs/docker-compose.yml'
+	check 'Entrypoint background process scan' bash -c '! grep -nE "[[:space:]]&[[:space:]]*$$" srcs/requirements/*/tools/*.sh'
+	check 'No obvious infinite-loop tricks' bash -c '! grep -nE "sleep infinity|tail -f|while[[:space:]]+true" srcs/requirements/*/tools/*.sh srcs/requirements/*/Dockerfile'
+	check 'Dockerfiles use Debian bookworm' bash -c 'for s in nginx wordpress mariadb; do grep -q "^FROM debian:bookworm$$" srcs/requirements/$$s/Dockerfile || exit 1; done'
+	check 'Containers running, images match, restart policy' bash -c 'for s in nginx wordpress mariadb; do docker inspect -f "{{.State.Status}} {{.Config.Image}} {{.HostConfig.RestartPolicy.Name}}" "$$s" | grep -qx "running $$s:1.0 on-failure" || exit 1; done'
+	check 'Container status and restart counts' docker inspect -f '{{.Name}} {{.State.Status}} RestartCount={{.RestartCount}}' nginx wordpress mariadb
+	check 'PID 1 NGINX' bash -c 'docker exec nginx cat /proc/1/comm | grep -qx nginx'
+	check 'PID 1 PHP-FPM' bash -c 'docker exec wordpress cat /proc/1/comm | grep -q "^php-fpm"'
+	check 'PID 1 MariaDB' bash -c 'docker exec mariadb cat /proc/1/comm | grep -Eq "^(mysqld|mariadbd)$$"'
+	check 'Bridge network and all members' bash -c 'test "$$(docker network inspect -f "{{.Driver}}" srcs_inception)" = bridge && for s in nginx wordpress mariadb; do docker network inspect -f "{{range .Containers}}{{println .Name}}{{end}}" srcs_inception | grep -qx "$$s" || exit 1; done'
+	check 'Docker DNS' docker exec nginx getent hosts wordpress mariadb
+	check 'Only NGINX publishes 443' bash -c 'p=$$(docker port nginx); test -n "$$p" && ! grep -vE "^443/tcp -> .*:443$$" <<< "$$p" | grep -q . && test -z "$$(docker port wordpress)" && test -z "$$(docker port mariadb)"'
+	check 'NGINX configuration' docker exec nginx nginx -t
+	check 'HTTPS returns 200' bash -c 'test "$$(curl -ksS --max-time 10 -o /dev/null -w "%{http_code}" https://$(DOMAIN)/)" = 200'
+	check 'HTTP port 80 refuses connection' bash -c 'curl -sS --max-time 5 http://$(DOMAIN)/ -o /dev/null; test $$? -eq 7'
+	check 'TLS 1.2' bash -c 'timeout 10 openssl s_client -connect $(DOMAIN):443 -servername $(DOMAIN) -tls1_2 -brief </dev/null 2>&1 | grep -q "Protocol version: TLSv1.2"'
+	check 'TLS 1.3' bash -c 'timeout 10 openssl s_client -connect $(DOMAIN):443 -servername $(DOMAIN) -tls1_3 -brief </dev/null 2>&1 | grep -q "Protocol version: TLSv1.3"'
+	check 'Old TLS versions rejected' bash -c 'for v in tls1 tls1_1; do timeout 10 openssl s_client -connect $(DOMAIN):443 -servername $(DOMAIN) -$$v -cipher DEFAULT:@SECLEVEL=0 </dev/null 2>&1 | grep -qi "alert protocol version" || exit 1; done'
+	check 'Certificate valid dates' openssl x509 -in secrets/$(DOMAIN).crt -noout -checkend 0
+	check 'Root correct password' docker exec mariadb sh -c 'mariadb -u root -p"$$(cat /run/secrets/db_root_password)" -e "SHOW DATABASES;"'
+	check 'Root wrong password rejected' bash -c 'docker exec mariadb mariadb -u root -pwrongpassword -e "SELECT 1;" 2>&1 | grep -q "ERROR 1045"'
+	check 'Root no password rejected' bash -c 'docker exec mariadb mariadb -u root -e "SELECT 1;" 2>&1 | grep -q "ERROR 1045"'
+	check 'WordPress database query and tables' docker exec wordpress sh -c 'mariadb -h "$$DB_HOST" -P "$$DB_PORT" -u "$$DB_USER" -p"$$(cat /run/secrets/db_password)" "$$DB_NAME" -e "SELECT 1; SHOW TABLES;"'
+	check 'WordPress installed' docker exec wordpress wp core is-installed --path=/var/www/html --allow-root
+	check 'Administrator and subscriber' bash -c 'a=$$(docker exec wordpress wp user list --role=administrator --field=user_login --path=/var/www/html --allow-root) && b=$$(docker exec wordpress wp user list --role=subscriber --field=user_login --path=/var/www/html --allow-root) && test -n "$$a" && test -n "$$b" && ! grep -qi admin <<< "$$a"'
+	check 'Named volume host paths' bash -c 'test "$$(docker volume inspect -f "{{.Options.device}}" srcs_db-volume)" = "$$HOME/data/database" && test "$$(docker volume inspect -f "{{.Options.device}}" srcs_wordpress-volume)" = "$$HOME/data/wordpress"'
+	check 'Container volume destinations' bash -c 'for pair in mariadb:/var/lib/mysql wordpress:/var/www/html nginx:/var/www/html; do s=$${pair%%:*}; p=$${pair#*:}; docker inspect -f "{{range .Mounts}}{{println .Type .Destination}}{{end}}" "$$s" | grep -qx "volume $$p" || exit 1; done'
+	check 'Posts' docker exec wordpress wp post list --post_type=post --path=/var/www/html --allow-root
+	check 'Pages' docker exec wordpress wp post list --post_type=page --path=/var/www/html --allow-root
+	check 'Comments' docker exec wordpress wp comment list --path=/var/www/html --allow-root
+	printf '\nSUMMARY: %s passed, %s failed\n' "$$pass" "$$fail"
+	make -f Makefile.test manual
+	test "$$fail" -eq 0
+
+retry:
+	@set -eu
+	# Isolated test of actual WordPress entrypoint, no persistent mounts.
+	set +e
+	output=$$(timeout 180 docker run --rm --name inception-wp-retry-test --network none --env-file srcs/.env -e DB_HOST=unavailable -v "$$PWD/secrets/db_password.txt:/run/secrets/db_password:ro" -v "$$PWD/secrets/wp_admin_password.txt:/run/secrets/wp_admin_password:ro" -v "$$PWD/secrets/wp_user_password.txt:/run/secrets/wp_user_password:ro" wordpress:1.0 2>&1)
+	rc=$$?
+	printf "%s\n" "$$output"
+	set -e
+	test "$$rc" -eq 1
+	grep -q "Error: MariaDB is not available." <<< "$$output"
+	echo "PASS: WordPress retry failure"
+
+retry-db:
+	@set +e
+	output=$$(docker run --rm --network none --entrypoint /bin/sh mariadb:1.0 -c 'attempt=0; until timeout 2 mariadb-admin -u root ping --silent; do attempt=$$((attempt+1)); echo "Attempt $$attempt/30"; if [ "$$attempt" -ge 30 ]; then echo "Error: MariaDB is unavailable."; exit 1; fi; sleep 1; done' 2>&1)
+	rc=$$?
+	printf "%s\n" "$$output"
+	test "$$rc" -eq 1 && grep -q "Attempt 30/30" <<< "$$output" && echo "PASS: isolated retry logic"
+
+persistence:
+	@set -eu
+	read -r -p 'Recreate project containers (brief downtime)? Type YES: ' answer
+	test "$$answer" = YES
+	before=$$(docker exec wordpress wp post list --fields=ID,post_title,post_status --format=csv --path=/var/www/html --allow-root)
+	$(COMPOSE) down
+	make all
+	for i in {1..30}; do if curl -kfSs --max-time 5 https://$(DOMAIN)/ >/dev/null; then break; fi; sleep 2; done
+	after=$$(docker exec wordpress wp post list --fields=ID,post_title,post_status --format=csv --path=/var/www/html --allow-root)
+	test "$$before" = "$$after"
+	curl -kfSs --max-time 10 https://$(DOMAIN)/ >/dev/null
+	echo 'PASS: posts preserved and HTTPS works'
+
+manual:
+	@printf '%s\n' 'MANUAL CHECKS (not automatically graded):' 'Review Git content/history for hardcoded credentials without printing secrets.' 'Review README, USER_DOC and DEV_DOC accuracy and AI usage.' 'Explain Docker, Compose, VM differences, directory structure and networking.' 'Browser: log in as subscriber, comment; log in as administrator, edit a page and verify.' 'Test crash restart of each service and VM reboot; verify data.' 'Reviewer-selected configuration/port change, rebuild, verify, restore.' 'Fresh uncached installation: back up data and secrets first; never run global Docker cleanup automatically.' 'MariaDB retry failure: isolated loop test does not prove complete entrypoint failure handling.'
