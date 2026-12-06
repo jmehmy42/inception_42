@@ -48,9 +48,9 @@ resources:
 	@printf "\n========== CONTAINER HEALTH ==========\n"
 	@for container in nginx wordpress mariadb; do \
 		if docker container inspect $$container >/dev/null 2>&1; then \
-			@docker inspect -f '{{.Name}} Status={{.State.Status}} RestartCount={{.RestartCount}}' $$container; \
+			docker inspect -f '{{.Name}} Status={{.State.Status}} RestartCount={{.RestartCount}}' $$container; \
 		else \
-			echo "$$container: Container not created yet"; \
+			echo "$$container: Container not created"; \
 		fi; \
 	done
 
