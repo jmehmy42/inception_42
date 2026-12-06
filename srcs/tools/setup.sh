@@ -47,7 +47,7 @@ generate_password "$SECRETS_DIR/wp_user_password.txt"
 if [ ! -f "$ENV_FILE" ]; then
     cat > "$ENV_FILE" <<EOF_ENV
 NGINX_PORT=443
-PHP_PORT=9000
+WP_PORT=9000
 DB_PORT=3306
 
 DOMAIN_NAME=jmehmy.42.fr

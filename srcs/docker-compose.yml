@@ -13,7 +13,7 @@ services:
       - source: ssl_certificate
       - source: ssl_key
     environment:
-      PHP_PORT: ${PHP_PORT}
+      WP_PORT: ${WP_PORT}
     depends_on:
       - wordpress
     networks:
@@ -48,7 +48,7 @@ services:
       dockerfile: Dockerfile
     container_name: wordpress
     environment:
-      PHP_PORT: ${PHP_PORT}
+      WP_PORT: ${WP_PORT}
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_HOST: mariadb
@@ -64,7 +64,7 @@ services:
     volumes:
       - wordpress-volume:/var/www/html
     expose:
-      - "${PHP_PORT}"
+      - "${WP_PORT}"
     depends_on:
       - mariadb
     networks:

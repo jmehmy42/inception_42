@@ -2,7 +2,7 @@
 
 set -eu
 
-sed "s/__PHP_PORT__/${PHP_PORT}/g" \
+sed "s/__WP_PORT__/${WP_PORT}/g" \
     /etc/nginx/nginx.conf.template \
     > /etc/nginx/sites-enabled/default
 
