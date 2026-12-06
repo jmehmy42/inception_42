@@ -901,29 +901,12 @@ The following documentation was useful for learning and completing this project:
 
 ## AI Usage
 
-I used AI as a learning and debugging assistant during this project.
+I used AI as a learning assistant during this project.
 
 AI helped me with:
-
 - Understanding Docker and Docker Compose.
 - Learning about networks, volumes and secrets.
-- Understanding Dockerfiles and startup scripts.
 - Understanding NGINX, PHP-FPM and MariaDB.
 - Understanding the project requirements.
-- Preparing documentation and evaluation explanations.
 
 AI was also used to review the project configuration and improve the clarity of this README.
-
----
-
-# Conclusion
-
-This project helped me understand how different services can work together using Docker.
-
-Each service has its own container and performs a specific task.
-
-NGINX handles HTTPS requests, WordPress and PHP-FPM process the website, and MariaDB stores the database.
-
-Docker Compose manages all three services, while Docker networks allow them to communicate and named volumes keep their data persistent.
-
-Through this project, I gained practical experience in Docker, system administration, networking, security and service configuration.
