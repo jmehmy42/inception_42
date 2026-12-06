@@ -22,15 +22,12 @@ if [ ! -f /var/www/html/wp-config.php ]; then
     sed -i "s|password_here|${DB_PASS}|" /var/www/html/wp-config.php
     sed -i "s|localhost|${DB_HOST}:${DB_PORT}|" /var/www/html/wp-config.php
 
-    wp config set WP_HOME "https://${DOMAIN_NAME}" \
-   	--path=/var/www/html \
-    	--allow-root
-
-    wp config set WP_SITEURL "https://${DOMAIN_NAME}" \
-    	--path=/var/www/html \
-   	--allow-root
+    wp config set WP_HOME "https://${DOMAIN_NAME}" --path=/var/www/html --allow-root
+    wp config set WP_SITEURL "https://${DOMAIN_NAME}" --path=/var/www/html --allow-root
 
 fi
+
+wp config set DB_HOST "${DB_HOST}:${DB_PORT}" --path=/var/www/html --allow-root
 
 echo "Waiting for MariaDB..."
 
@@ -42,7 +39,7 @@ until mariadb \
     -P "${DB_PORT}" \
     -u"${DB_USER}" \
     -p"${DB_PASS}" \
-    --connect-timeout=1 \
+    --connect-timeout=2 \
     "${DB_NAME}" \
     -e "SELECT 1;" >/dev/null 2>&1
 do

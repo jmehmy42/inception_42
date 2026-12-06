@@ -24,7 +24,7 @@ echo "Waiting for MariaDB..."
 attempt=0
 max_attempts=10
 
-until timeout 1 mariadb-admin -u root -p"${DB_ROOT}" ping --silent; do
+until timeout 2 mariadb-admin -u root -p"${DB_ROOT}" ping --silent; do
 
     attempt=$((attempt + 1))
 

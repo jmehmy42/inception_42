@@ -21,6 +21,4 @@ COPY tools/wp-config-create.sh /usr/local/bin/wp-config-create.sh
 
 RUN chmod +x /usr/local/bin/wp-config-create.sh
 
-EXPOSE 9000
-
 ENTRYPOINT ["wp-config-create.sh"]
