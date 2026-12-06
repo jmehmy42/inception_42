@@ -22,8 +22,9 @@ fclean:
 dclean:
 	@printf "Deleting data & password... \n"
 	@rm -rf secrets/
+	@rm -f srcs/.env
 	@sudo rm -rf "$(HOME)/data/database" "$(HOME)/data/wordpress"
-	@rmdir "$(HOME)/data"
+	@rmdir --ignore-fail-on-non-empty "$(HOME)/data"
 
 re: fclean all
 
@@ -45,7 +46,13 @@ resources:
 	@printf "\n========== NETWORKS ==========\n"
 	@docker network ls
 	@printf "\n========== CONTAINER HEALTH ==========\n"
-	@docker inspect -f '{{.Name}} Status={{.State.Status}} RestartCount={{.RestartCount}}' nginx wordpress mariadb
+	@for container in nginx wordpress mariadb; do \
+		if docker container inspect $$container >/dev/null 2>&1; then \
+			@docker inspect -f '{{.Name}} Status={{.State.Status}} RestartCount={{.RestartCount}}' $$container; \
+		else \
+			echo "$$container: Container not created yet"; \
+		fi; \
+	done
 
 wipe:
 	@printf "Wiping ALL docker data...\n"
