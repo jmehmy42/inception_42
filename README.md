@@ -259,6 +259,4 @@ The following resources were used to learn and understand the project:
 
 ## AI Usage
 
-AI was used as a learning assistant to help me understand Docker, Docker Compose, networks, volumes, secrets and the different services.
-
-AI also helped me understand the project requirements, review configurations, troubleshoot errors, test the project and improve the documentation.
+AI was used as a learning assistant to help me understand Docker, Docker Compose, networks, volumes and improve the documentation.
