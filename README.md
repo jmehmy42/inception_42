@@ -2,192 +2,147 @@
 
 # Description
 
-Inception is a system administration project from the 42 curriculum. The goal of this project is to learn how to build, configure and manage different services using Docker and Docker Compose.
+Inception is a system administration project from the 42 curriculum. The goal is to learn how Docker works and how to configure and manage different services using Docker Compose.
 
-The project runs inside a Debian virtual machine and contains three separate Docker containers:
+The project runs inside a Debian virtual machine and uses three Docker containers:
 
-- **NGINX:** Handles HTTPS requests and serves the website.
-- **WordPress + PHP-FPM:** Runs the WordPress application and processes PHP files.
+- **NGINX:** Web server that handles HTTPS requests using TLS 1.2 and TLS 1.3.
+- **WordPress:** Runs the website using PHP-FPM.
 - **MariaDB:** Stores the WordPress database.
 
-All three services communicate through a Docker bridge network called `inception`.
+Each service has its own Dockerfile and is built using `debian:bookworm` as the base image.
 
-NGINX is the only service accessible from outside through port 443. WordPress and MariaDB communicate internally through the Docker network.
+All three containers communicate through a Docker bridge network. Only NGINX is accessible from outside through port 443.
 
-The project uses two named Docker volumes to keep the database and website files even when the containers are removed.
-
-Each Docker image is built using its own Dockerfile with `debian:bookworm` as the base image.
-
-## Project Goals
-
-Through this project, I learned about:
-
-- Docker images and containers.
-- Docker Compose.
-- Dockerfiles.
-- Docker networks and volumes.
-- Environment variables and Docker secrets.
-- NGINX and HTTPS.
-- WordPress and PHP-FPM.
-- MariaDB and database management.
-- PID 1 and foreground processes.
-- Persistent data.
-- Communication between different services.
+Two Docker volumes are used to keep the website and database data.
 
 ## Project Architecture
 
 ```text
-              Browser
-                 |
-             HTTPS :443
-                 |
-                 v
-          +-------------+
-          |    NGINX    |
-          +-------------+
-                 |
-           FastCGI :9000
-                 |
-                 v
-          +-------------+
-          |  WordPress  |
-          |   PHP-FPM   |
-          +-------------+
-                 |
-            TCP :3306
-                 |
-                 v
-          +-------------+
-          |   MariaDB   |
-          +-------------+
-
-       Docker Bridge Network
-             inception
+          Browser
+             |
+         HTTPS :443
+             |
+           NGINX
+             |
+       FastCGI :9000
+             |
+        WordPress
+         PHP-FPM
+             |
+         TCP :3306
+             |
+          MariaDB
 ```
 
-NGINX and WordPress share the WordPress volume. MariaDB uses a separate database volume.
+NGINX and WordPress share the website volume. MariaDB uses a separate database volume.
 
-The default ports are:
+## Docker Design Choices
 
-| Service | Port | Access |
-|---|---:|---|
-| NGINX | 443 | External |
-| WordPress PHP-FPM | 9000 | Internal |
-| MariaDB | 3306 | Internal |
+### Docker Image vs Docker Container
 
-Only NGINX publishes a port to the host machine.
+A Docker image is a template containing everything needed to run an application.
 
-## Project Structure
+A Docker container is an instance of an image.
 
-```text
-.
-├── .gitignore
-├── Makefile
-├── README.md
-├── USER_DOC.md
-├── DEV_DOC.md
-├── secrets/
-│   ├── db_password.txt
-│   ├── db_root_password.txt
-│   ├── wp_admin_password.txt
-│   ├── wp_user_password.txt
-│   ├── jmehmy.42.fr.crt
-│   └── jmehmy.42.fr.key
-└── srcs/
-    ├── .env
-    ├── docker-compose.yml
-    ├── tools/
-    │   └── setup.sh
-    └── requirements/
-        ├── nginx/
-        │   ├── Dockerfile
-        │   ├── conf/
-        │   │   └── nginx.conf
-        │   └── tools/
-        │       └── nginxscript.sh
-        ├── wordpress/
-        │   ├── Dockerfile
-        │   ├── conf/
-        │   │   └── www.conf
-        │   └── tools/
-        │       └── wp-config-create.sh
-        └── mariadb/
-            ├── Dockerfile
-            ├── conf/
-            │   └── 50-server.cnf
-            └── tools/
-                └── create_db.sh
-```
+In this project, each image is built from its own Dockerfile instead of using ready-made service images.
 
-### Purpose of Each File
+### Docker vs Docker Compose
 
-| File | Purpose |
-|---|---|
-| `Makefile` | Builds, starts, stops and manages the project. |
-| `docker-compose.yml` | Defines services, networks, volumes and secrets. |
-| `.env` | Stores normal configuration values. |
-| `setup.sh` | Generates passwords, TLS files and the `.env` file. |
-| `Dockerfile` | Contains instructions to build a Docker image. |
-| `nginx.conf` | Configures NGINX and HTTPS. |
-| `nginxscript.sh` | Configures the WordPress port and starts NGINX. |
-| `www.conf` | Configures PHP-FPM. |
-| `wp-config-create.sh` | Installs and configures WordPress. |
-| `50-server.cnf` | Configures MariaDB. |
-| `create_db.sh` | Initializes the database and starts MariaDB. |
-| `USER_DOC.md` | Explains how to use the project. |
-| `DEV_DOC.md` | Explains how to develop and manage the project. |
+Docker allows us to build images and run containers individually.
 
-The `.env` file and `secrets/` directory are automatically generated by the setup script if they do not already exist. They should not be committed to Git.
+Docker Compose allows us to configure and manage multiple containers using one YAML file.
 
----
+The Docker images are the same with or without Docker Compose. Compose makes managing services, networks and volumes easier.
+
+### Virtual Machines vs Docker
+
+A virtual machine has its own operating system and kernel.
+
+Docker containers share the host operating system kernel but run in isolated environments.
+
+Containers are usually faster to start and use fewer resources than virtual machines.
+
+In this project, Docker runs inside a Debian virtual machine.
+
+### Secrets vs Environment Variables
+
+Environment variables store normal configuration values, such as database names, usernames and ports.
+
+Secrets store sensitive information, such as passwords and private keys.
+
+In this project:
+
+- `srcs/.env` stores configuration values.
+- `secrets/` stores passwords and TLS files.
+- `/run/secrets/` provides secret files inside the containers.
+
+The setup script automatically generates these files if they do not exist. They are not committed to Git.
+
+Docker Compose secrets are mounted as files and are not automatically encrypted on the host.
+
+### Docker Network vs Host Network
+
+A Docker bridge network allows containers to communicate using their service names.
+
+Host networking allows a container to directly share the host's network.
+
+This project uses a bridge network called `inception` to keep the services separated from the host network.
+
+NGINX communicates with WordPress, and WordPress communicates with MariaDB through this network.
+
+Only NGINX publishes a port to the host.
+
+### Docker Volumes vs Bind Mounts
+
+Docker volumes store data outside the container so that data is not lost when the container is removed.
+
+A bind mount connects a specific host directory or file to a container.
+
+This project uses named Docker volumes with bind options to store data in specific host directories.
+
+| Volume | Host directory | Container directory |
+|---|---|---|
+| WordPress | `/home/jmehmy/data/wordpress` | `/var/www/html` |
+| MariaDB | `/home/jmehmy/data/database` | `/var/lib/mysql` |
+
+This allows the website and database data to remain available after containers are removed or rebuilt.
+
+### Container Processes
+
+Each service runs in the foreground as PID 1 using `exec`.
+
+All three containers use `restart: on-failure` to restart automatically if their main process fails.
+
+WordPress checks the database connection before starting PHP-FPM. If MariaDB is unavailable after 10 attempts, the script exits with an error.
 
 # Instructions
 
 ## Requirements
 
-Before running the project, the following tools must be installed inside the virtual machine:
+The following tools must be installed inside the virtual machine:
 
-- Docker Engine
+- Docker
 - Docker Compose
 - Make
 - OpenSSL
 - Git
 
-Check the installations:
+The user must have permission to run Docker commands.
 
-```bash
-docker --version
-docker compose version
-make --version
-openssl version
-git --version
-```
+## Setup
 
-The user must also have permission to run Docker commands.
-
-## Domain Configuration
-
-The domain name used in this project is:
-
-```text
-jmehmy.42.fr
-```
-
-Open the `/etc/hosts` file:
+Add the domain name to `/etc/hosts`:
 
 ```bash
 sudo nano /etc/hosts
 ```
 
-If the browser and Docker are running inside the same virtual machine, add:
+If the browser is running inside the same virtual machine, add:
 
 ```text
 127.0.0.1 jmehmy.42.fr
 ```
-
-If the browser is running on another machine, use the IP address that allows that machine to reach the virtual machine.
-
-## Build and Start the Project
 
 From the project root, run:
 
@@ -195,99 +150,61 @@ From the project root, run:
 make
 ```
 
-This command:
+This command automatically:
 
-1. Runs `setup.sh`.
-2. Generates passwords if they do not exist.
-3. Creates the `.env` file if it does not exist.
-4. Generates a self-signed TLS certificate and private key if needed.
-5. Creates the persistent data directories.
-6. Builds the three Docker images.
-7. Creates the Docker network and named volumes.
-8. Starts all three containers.
-
-Check the containers:
-
-```bash
-docker ps
-```
-
-The following containers should be running:
-
-```text
-nginx
-wordpress
-mariadb
-```
+- Generates passwords, TLS files and the `.env` file if needed.
+- Creates the persistent data directories.
+- Builds the Docker images.
+- Creates the network and volumes.
+- Starts the three containers.
 
 ## Access the Website
 
-Open the following address in a browser:
+Website:
 
 ```text
 https://jmehmy.42.fr
 ```
 
-To access the WordPress administration dashboard:
+WordPress administration panel:
 
 ```text
 https://jmehmy.42.fr/wp-admin
 ```
 
-The browser may display a security warning because the project uses a self-signed TLS certificate.
+The browser may show a security warning because the project uses a self-signed TLS certificate.
 
-This is expected in this local development environment because the certificate is not signed by a trusted certificate authority.
-
-## WordPress Users
-
-The project automatically creates two WordPress users during the first installation.
+The project automatically creates two WordPress users:
 
 | Username | Role |
 |---|---|
 | `jmehmy` | Administrator |
 | `alex` | Subscriber |
 
-The administrator can manage the website, users, pages and settings.
-
-The subscriber is a normal WordPress user with limited permissions.
-
-The passwords are stored locally in:
-
-```text
-secrets/wp_admin_password.txt
-secrets/wp_user_password.txt
-```
-
-The administrator username does not contain `admin` or `administrator`, as required by the subject.
+The passwords are stored in the `secrets/` directory.
 
 ## Makefile Commands
 
 | Command | Description |
 |---|---|
-| `make` | Builds and starts the project. |
+| `make` | Build and start the project. |
 | `make all` | Same as `make`. |
-| `make down` | Stops and removes the containers and project network. |
-| `make clean` | Removes the containers, network and project images. |
-| `make fclean` | Removes the containers, network, project images and named volumes. |
-| `make dclean` | Deletes the persistent data directories and secrets. |
-| `make re` | Runs `fclean` and builds the project again. |
-| `make status` | Displays all Docker containers. |
-| `make images` | Displays Docker images. |
-| `make resources` | Displays containers, images, volumes, networks and container status. |
-| `make check` | Performs basic checks on the project structure and configuration. |
-| `make wipe` | Attempts to remove all Docker containers, images, volumes and removable networks on the machine. |
+| `make up` | Build and start the containers. |
+| `make down` | Stop and remove the containers and project network. |
+| `make clean` | Remove containers, network and images. |
+| `make fclean` | Remove containers, network, images and Docker volumes. |
+| `make dclean` | Delete persistent data and secrets. |
+| `make re` | Clean and rebuild the project. |
+| `make status` | Show all containers. |
+| `make images` | Show Docker images. |
+| `make volume` | Show Docker volumes. |
+| `make network` | Show Docker networks. |
+| `make info` | Show all Docker resources and restart counts. |
+| `make user` | Show WordPress users. |
 
-### Important: Persistent Data
+The `make fclean` command removes Docker volume objects but does not delete the data stored in the host directories.
 
-The named volumes use host directories to store data.
-
-Because of this, `make fclean` removes the Docker volume objects but does not delete the actual data stored in the host directories.
-
-Similarly, `make re` rebuilds the project without deleting the persistent website and database data.
-
-### Completely Fresh Installation
-
-To delete all project data and start again:
+To completely delete the existing website and database and start again:
 
 ```bash
 make fclean
@@ -295,602 +212,43 @@ make dclean
 make
 ```
 
-**Warning:** `make dclean` permanently deletes the WordPress files, database data, passwords and TLS files.
+**Warning:** `make dclean` permanently deletes persistent data, passwords and TLS files. The `.env` file is kept.
 
-The next `make` generates new secrets and installs WordPress again.
+## Configuration
 
-The `make wipe` command should also be used carefully because it affects other Docker projects on the same machine.
+The default service ports are defined in `srcs/.env`.
 
----
+| Variable | Port |
+|---|---:|
+| `NGINX_PORT` | 443 |
+| `WP_PORT` | 9000 |
+| `DB_PORT` | 3306 |
 
-# Services
+The WordPress and MariaDB ports can be changed in the `.env` file.
 
-## NGINX
-
-NGINX is the web server and the only public entry point of the project.
-
-It is responsible for:
-
-- Receiving HTTPS requests.
-- Serving static website files.
-- Forwarding PHP requests to PHP-FPM.
-- Using the TLS certificate and private key.
-- Allowing only TLS 1.2 and TLS 1.3.
-
-NGINX listens on port 443 inside the container.
-
-The `nginxscript.sh` script replaces the `__WP_PORT__` placeholder in the NGINX configuration with the value of `WP_PORT`.
-
-It then starts NGINX using:
+After changing a port, rebuild and restart the project:
 
 ```bash
-exec nginx -g 'daemon off;'
-```
-
-This keeps NGINX running in the foreground as the main process of the container.
-
-## WordPress and PHP-FPM
-
-WordPress is a content management system used to create and manage websites.
-
-PHP-FPM processes the PHP code used by WordPress.
-
-The WordPress container contains:
-
-- WordPress
-- PHP 8.2
-- PHP-FPM
-- PHP extensions
-- WP-CLI
-- MariaDB client
-
-The `wp-config-create.sh` script performs the following steps:
-
-1. Reads passwords from Docker secrets.
-2. Copies the WordPress files if needed.
-3. Creates and configures `wp-config.php`.
-4. Updates the database host and port.
-5. Checks if MariaDB is ready.
-6. Installs WordPress if it is not already installed.
-7. Creates the administrator and subscriber accounts during the first installation.
-8. Sets the correct file ownership.
-9. Starts PHP-FPM.
-
-The script checks the database connection using a maximum of 10 failed attempts. If MariaDB is still unavailable, the script exits with an error.
-
-PHP-FPM is started using:
-
-```bash
-exec php-fpm8.2 -F
-```
-
-The `-F` option keeps PHP-FPM running in the foreground.
-
-PHP-FPM listens on the port defined by `WP_PORT`, which is 9000 by default.
-
-## MariaDB
-
-MariaDB is the database server used by WordPress.
-
-It stores information such as:
-
-- WordPress users.
-- Posts and pages.
-- Comments.
-- Website settings.
-- User permissions.
-
-The `create_db.sh` script performs the following steps:
-
-1. Reads the database passwords from Docker secrets.
-2. Creates the required directories.
-3. Sets the correct ownership.
-4. Initializes MariaDB system tables if they do not exist.
-5. Uses bootstrap mode to create the database and database user.
-6. Sets the root password and grants database permissions.
-7. Starts the MariaDB server.
-
-Bootstrap mode allows MariaDB to execute the initial SQL commands without starting a normal database server in the background.
-
-If the database already exists, the script skips the database creation step.
-
-MariaDB is started using:
-
-```bash
-exec mariadbd --user=mysql \
-    --datadir=/var/lib/mysql \
-    --port="${DB_PORT}"
-```
-
-MariaDB uses port 3306 by default.
-
-The port can be changed through the `DB_PORT` environment variable.
-
----
-
-# Docker Design Choices
-
-## Why Docker?
-
-Docker allows applications to run inside isolated containers.
-
-Instead of installing NGINX, WordPress and MariaDB directly on the operating system, each service runs inside its own container.
-
-This makes the project easier to build, manage, test and maintain.
-
-Each service has its own Dockerfile and Docker image.
-
-The project uses the following images:
-
-```text
-nginx:1.0
-wordpress:1.0
-mariadb:1.0
-```
-
-All three images are built locally using:
-
-```dockerfile
-FROM debian:bookworm
-```
-
-Ready-made NGINX, WordPress and MariaDB Docker images are not used.
-
-## Docker Image vs Docker Container
-
-A Docker image is a template containing the application, dependencies and configuration needed to run a service.
-
-A Docker container is a running instance of an image.
-
-For example:
-
-```text
-Dockerfile
-    |
-    v
-Docker Image
-    |
-    v
-Docker Container
-```
-
-The Dockerfile contains the build instructions.
-
-Docker builds an image using those instructions and creates a container from that image.
-
-## Docker vs Docker Compose
-
-Docker can build images and run containers individually.
-
-Docker Compose allows multiple containers to be configured and managed together using a YAML file.
-
-Without Docker Compose, I would need to create the network, volumes and containers manually using separate Docker commands.
-
-With Docker Compose, all the services and their configurations are defined inside `docker-compose.yml`.
-
-The entire project can be built and started using one command.
-
-Docker Compose uses the same Docker images and containers as normal Docker commands. It simply makes managing multiple services easier.
-
-## Virtual Machine vs Docker
-
-A virtual machine creates a complete virtual computer with its own operating system and kernel.
-
-Docker containers share the kernel of the host operating system but keep applications isolated from each other.
-
-| Virtual Machine | Docker Container |
-|---|---|
-| Has its own operating system kernel. | Shares the host kernel. |
-| Usually uses more resources. | Usually uses fewer resources. |
-| Usually takes longer to start. | Usually starts faster. |
-| Provides a complete virtual computer. | Provides an isolated application environment. |
-
-In this project, Docker runs inside a Debian virtual machine.
-
-The virtual machine provides the environment, and Docker separates the three services.
-
-## Secrets vs Environment Variables
-
-Environment variables are used to store normal configuration values.
-
-For example:
-
-```text
-DOMAIN_NAME=jmehmy.42.fr
-NGINX_PORT=443
-WP_PORT=9000
-DB_PORT=3306
-DB_NAME=wordpress
-DB_USER=wpuser
-```
-
-These values are stored in `srcs/.env`.
-
-Passwords and private keys are sensitive information. They are stored in local secret files instead of being written directly inside the Dockerfiles or `.env` file.
-
-Docker Compose makes these secret files available inside the required containers under:
-
-```text
-/run/secrets/
-```
-
-For example:
-
-```text
-/run/secrets/db_password
-/run/secrets/db_root_password
-/run/secrets/wp_admin_password
-/run/secrets/wp_user_password
-/run/secrets/ssl_certificate
-/run/secrets/ssl_key
-```
-
-Each container receives only the secrets configured for that service.
-
-The main difference is that environment variables are used for normal configuration, while secrets are used to handle sensitive information.
-
-Docker secrets in this Compose project are mounted as files. They are not automatically encrypted on the host.
-
-## Docker Network vs Host Network
-
-A Docker network allows containers to communicate with each other.
-
-This project uses a bridge network called:
-
-```text
-inception
-```
-
-Docker provides internal name resolution, so containers can communicate using their service names instead of fixed IP addresses.
-
-For example:
-
-```text
-NGINX     -> wordpress:9000
-WordPress -> mariadb:3306
-```
-
-With host networking, a container directly shares the host's network.
-
-A bridge network provides better network separation for this project.
-
-Only NGINX needs to publish a port to the host.
-
-The project does not use host networking, `links` or `--link`.
-
-## Docker Volumes vs Bind Mounts
-
-Containers can be removed and recreated. Data stored only inside a container can be lost when the container is removed.
-
-Volumes are used to keep important data outside the container's writable layer.
-
-A normal Docker volume is managed by Docker.
-
-A direct bind mount connects a specific host file or directory directly to a container.
-
-In this project, I use two named Docker volumes with the local driver and bind options. This allows the volumes to store their data inside specific host directories.
-
-The two volumes are:
-
-```text
-db-volume
-wordpress-volume
-```
-
-With the default Compose project name, Docker displays them as:
-
-```text
-srcs_db-volume
-srcs_wordpress-volume
-```
-
-The data locations are:
-
-| Volume | Host directory | Container directory |
-|---|---|---|
-| Database | `/home/jmehmy/data/database` | `/var/lib/mysql` |
-| WordPress | `/home/jmehmy/data/wordpress` | `/var/www/html` |
-
-The WordPress volume is shared between NGINX and WordPress.
-
-The database volume is used only by MariaDB.
-
-This allows the website and database data to remain available after containers are removed, rebuilt or restarted.
-
-## PID 1 and Foreground Processes
-
-PID 1 is the main process running inside a container.
-
-A container normally stops when its main process stops.
-
-The project uses the `exec` command to replace the startup script with the actual service process.
-
-The main processes are:
-
-| Container | Main process |
-|---|---|
-| NGINX | `nginx` |
-| WordPress | `php-fpm8.2` |
-| MariaDB | `mariadbd` |
-
-The services run in the foreground instead of using unnecessary commands to keep the containers alive.
-
-This allows the services to receive Docker signals directly and shut down correctly.
-
-The project does not use commands such as:
-
-```text
-tail -f
-sleep infinity
-while true
-```
-
-## Container Restart Policy
-
-All three services use:
-
-```yaml
-restart: on-failure
-```
-
-This tells Docker to restart a container if its main process exits with an error.
-
-The project also uses `depends_on` to control the startup order:
-
-```text
-MariaDB -> WordPress -> NGINX
-```
-
-However, `depends_on` alone does not guarantee that MariaDB is ready to accept connections.
-
-For this reason, the WordPress startup script checks the database connection before continuing with the installation.
-
----
-
-# Configuration
-
-The project uses environment variables to manage the default service ports.
-
-```text
-NGINX_PORT=443
-WP_PORT=9000
-DB_PORT=3306
-```
-
-These values are stored inside:
-
-```text
-srcs/.env
-```
-
-## Changing the WordPress Port
-
-For example, to change PHP-FPM from port 9000 to port 9001, edit the `.env` file:
-
-```bash
-nano srcs/.env
-```
-
-Change:
-
-```text
-WP_PORT=9001
-```
-
-Then rebuild and restart:
-
-```bash
-make re
-```
-
-The PHP-FPM configuration reads the new port from the environment variable.
-
-The NGINX startup script also uses the same variable to update the FastCGI destination.
-
-Therefore, the two services continue communicating using the new port.
-
-## Changing the MariaDB Port
-
-Edit the `.env` file:
-
-```text
-DB_PORT=3307
-```
-
-Then run:
-
-```bash
-make re
-```
-
-MariaDB starts using the new port.
-
-The WordPress startup script updates `DB_HOST` in `wp-config.php` and uses the new port when checking the database connection.
-
-This allows WordPress to continue connecting to MariaDB without reinstalling the website.
-
----
-
-# Security
-
-The following security choices are used in this project:
-
-- HTTPS is used for external website access.
-- Only TLS 1.2 and TLS 1.3 are enabled.
-- Only port 443 is published by default.
-- WordPress and MariaDB ports are not published to the host.
-- Passwords are generated automatically using OpenSSL.
-- Passwords and private keys are provided through Docker secrets.
-- Passwords are not hardcoded inside Dockerfiles.
-- Sensitive local files should be ignored by Git.
-- The administrator username does not contain `admin` or `administrator`.
-- NGINX blocks access to hidden files.
-- Each service runs inside its own container.
-- The services communicate through a Docker bridge network.
-
----
-
-# Useful Commands
-
-## Check Containers
-
-```bash
-docker ps
-docker ps -a
-```
-
-## Check Docker Images
-
-```bash
-docker images
-```
-
-## Check Docker Volumes
-
-```bash
-docker volume ls
-```
-
-Inspect the database volume:
-
-```bash
-docker volume inspect srcs_db-volume
-```
-
-Inspect the WordPress volume:
-
-```bash
-docker volume inspect srcs_wordpress-volume
-```
-
-## Check Docker Network
-
-```bash
-docker network ls
-docker network inspect srcs_inception
-```
-
-## Check Container Logs
-
-```bash
-docker logs nginx
-docker logs wordpress
-docker logs mariadb
-```
-
-## Check Docker Compose Services
-
-```bash
-docker compose -f srcs/docker-compose.yml \
-    --env-file srcs/.env ps
-```
-
-## Check WordPress Users
-
-```bash
-docker exec wordpress wp user list \
-    --path=/var/www/html --allow-root
-```
-
-## Check WordPress Version
-
-```bash
-docker exec wordpress wp core version \
-    --path=/var/www/html --allow-root
-```
-
-## Connect to MariaDB
-
-```bash
-docker exec -it mariadb mariadb -uroot -p
-```
-
-Enter the password stored in:
-
-```text
-secrets/db_root_password.txt
-```
-
-Inside MariaDB:
-
-```sql
-SHOW DATABASES;
-USE wordpress;
-SHOW TABLES;
-SELECT ID, user_login FROM wp_users;
-```
-
-To exit:
-
-```sql
-EXIT;
-```
-
-## Test HTTPS
-
-```bash
-curl -k -I https://jmehmy.42.fr
-```
-
-The `-k` option allows curl to accept the self-signed certificate for this local test.
-
-## Test HTTP
-
-```bash
-curl -I http://jmehmy.42.fr
-```
-
-The HTTP connection should fail because port 80 is not published by the project.
-
-## Test TLS 1.2
-
-```bash
-openssl s_client \
-    -connect jmehmy.42.fr:443 \
-    -tls1_2 -brief </dev/null
-```
-
-## Test TLS 1.3
-
-```bash
-openssl s_client \
-    -connect jmehmy.42.fr:443 \
-    -tls1_3 -brief </dev/null
-```
-
-Both TLS 1.2 and TLS 1.3 should work.
-
-## Test Persistent Data
-
-Stop the project:
-
-```bash
-make down
-```
-
-Start it again:
-
-```bash
+make fclean
 make
 ```
 
-Check the website and WordPress users.
+The existing website and database data are preserved.
 
-The existing website content, users and database should still be available.
+## Documentation
 
----
+- `USER_DOC.md` — Explains how to use and manage the project.
+- `DEV_DOC.md` — Explains how to set up, build and develop the project.
 
 # Resources
 
-The following documentation was useful for learning and completing this project:
+The following resources were used to learn and understand the project:
 
 - [Docker Documentation](https://docs.docker.com/)
-- [Dockerfile Reference](https://docs.docker.com/reference/dockerfile/)
 - [Docker Compose](https://docs.docker.com/compose/)
 - [Docker Networks](https://docs.docker.com/engine/network/)
 - [Docker Volumes](https://docs.docker.com/engine/storage/volumes/)
-- [Docker Bind Mounts](https://docs.docker.com/engine/storage/bind-mounts/)
-- [Docker Compose Secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
+- [Docker Secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
 - [NGINX Documentation](https://nginx.org/en/docs/)
 - [PHP-FPM Documentation](https://www.php.net/manual/en/install.fpm.php)
 - [WordPress Documentation](https://wordpress.org/documentation/)
@@ -901,12 +259,6 @@ The following documentation was useful for learning and completing this project:
 
 ## AI Usage
 
-I used AI as a learning assistant during this project.
+AI was used as a learning assistant to help me understand Docker, Docker Compose, networks, volumes, secrets and the different services.
 
-AI helped me with:
-- Understanding Docker and Docker Compose.
-- Learning about networks, volumes and secrets.
-- Understanding NGINX, PHP-FPM and MariaDB.
-- Understanding the project requirements.
-
-AI was also used to review the project configuration and improve the clarity of this README.
+AI also helped me understand the project requirements, review configurations, troubleshoot errors, test the project and improve the documentation.

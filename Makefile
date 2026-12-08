@@ -26,8 +26,7 @@ dclean:
 	@sudo rm -rf "$(HOME)/data/database" "$(HOME)/data/wordpress"
 	@rmdir --ignore-fail-on-non-empty "$(HOME)/data"
 
-re:
-	fclean
+re: fclean
 	@$(MAKE) all
 
 status:
