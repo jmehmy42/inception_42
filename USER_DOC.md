@@ -2,15 +2,15 @@
 
 ## 1. Services
 
-This project runs a WordPress website using three services:
+This project provides three services:
 
-- **NGINX** - receives HTTPS requests and serves the website.
-- **WordPress** - manages the website, pages, posts and users.
-- **MariaDB** - stores the website database.
+- **NGINX:** Receives HTTPS requests and serves the website.
+- **WordPress:** Manages the website, pages, posts and users.
+- **MariaDB:** Stores the website database.
 
-Each service runs in its own Docker container. Only NGINX is accessible from outside through port `443`.
+Each service runs in its own Docker container. Only NGINX is accessible from outside through port 443.
 
-## 2. Start the Project
+## 2. Start and Stop the Project
 
 From the project root, run:
 
@@ -18,113 +18,96 @@ From the project root, run:
 make
 ```
 
-This command:
+This creates the required files, passwords and TLS certificate if missing, builds the Docker images and starts the containers.
 
-- Creates the required configuration files, passwords and SSL certificate if missing.
-- Builds the Docker images.
-- Starts all three containers.
-
-## 3. Stop the Project
-
-To stop the project, run:
+To stop the project:
 
 ```bash
 make down
 ```
 
-This stops and removes the containers and network. Website files and database data are kept.
+The website and database data are kept.
 
-To start again, run `make`.
+To start the project again, run `make`.
 
 Other useful commands:
 
 | Command | Description |
 |---|---|
-| `make clean` | Removes containers, network and project images. |
-| `make fclean` | Also removes Docker volumes, but keeps the saved files on the host. |
-| `make re` | Cleans and rebuilds the project. |
+| `make up` | Build and start the project. |
+| `make down` | Stop and remove the containers and network. |
+| `make clean` | Also remove the Docker images. |
+| `make fclean` | Also remove the Docker volumes. |
+| `make dclean` | Delete saved data and secrets. |
 
-To delete all saved website data, database data and secrets, run:
+## 3. Access the Website
 
-```bash
-make fclean
-make dclean
-```
-
-**Warning:** This permanently deletes the saved data and passwords. Use it only when you want a fresh installation.
-
-## 4. Access the Website
-
-Open the following address in your browser:
-
-```text
-https://jmehmy.42.fr
-```
-
-If you are using a browser inside the virtual machine, add this line to `/etc/hosts`:
+If the browser is running inside the virtual machine, add the following line to `/etc/hosts`:
 
 ```text
 127.0.0.1 jmehmy.42.fr
 ```
 
-If you use a browser on another machine, use the IP address that reaches the virtual machine's HTTPS service instead.
+If using another machine, use the IP address that allows it to reach the virtual machine.
 
-The website uses HTTPS with TLS 1.2 or TLS 1.3.
+Open the website:
 
-The browser may show a warning because the certificate is self-signed. For this local project, you can accept the warning after checking the certificate.
+```text
+https://jmehmy.42.fr
+```
 
-## 5. WordPress Administration
-
-Open:
+Open the WordPress administration panel:
 
 ```text
 https://jmehmy.42.fr/wp-admin
 ```
 
-Two WordPress users are created during the first installation:
+The browser may show a security warning because the project uses a self-signed TLS certificate. This is expected for this local project.
+
+Two WordPress users are created automatically:
 
 | Username | Role |
 |---|---|
 | `jmehmy` | Administrator |
 | `alex` | Subscriber |
 
-The administrator can manage pages, posts, settings and users. The subscriber has limited permissions.
+The administrator can manage the website. The subscriber can log in and leave comments when comments are enabled.
 
-## 6. Credentials
+## 4. Credentials
 
-Passwords are automatically generated during setup and stored in the `secrets/` folder at the project root.
+Passwords are automatically generated and stored in the `secrets/` directory.
 
 | File | Purpose |
 |---|---|
 | `db_root_password.txt` | MariaDB root password |
-| `db_password.txt` | WordPress database user password |
+| `db_password.txt` | Database user password |
 | `wp_admin_password.txt` | WordPress administrator password |
 | `wp_user_password.txt` | WordPress subscriber password |
 
-To find the administrator password:
+To view the administrator password:
 
 ```bash
 cat secrets/wp_admin_password.txt
 ```
 
-To find the subscriber password:
+To view the subscriber password:
 
 ```bash
 cat secrets/wp_user_password.txt
 ```
 
-Keep these files private. Never commit them to Git.
+Keep passwords private and never commit them to Git.
 
-Do not change or delete password files alone after installation, because the saved accounts may still use the old passwords.
+WordPress passwords can be changed through the WordPress administration panel. Update the corresponding local password files as well.
 
-Change WordPress passwords through the administration panel and keep the corresponding local records updated.
+Changing or deleting a secret file alone does not change an existing account password.
 
-## 7. Check the Services
+## 5. Check the Services
 
-Check running containers:
+To check the containers:
 
 ```bash
-docker ps
+make status
 ```
 
 All three containers should be running:
@@ -133,23 +116,25 @@ All three containers should be running:
 - `wordpress`
 - `mariadb`
 
-Check all containers, images, volumes, networks and container status:
+To check all Docker resources and container restart counts:
 
 ```bash
-make resources
+make info
 ```
 
-Check the website:
+To check WordPress users:
+
+```bash
+make user
+```
+
+To check the website:
 
 ```bash
 curl -k -I https://jmehmy.42.fr
 ```
 
-A working website should normally return:
-
-```text
-HTTP/1.1 200 OK
-```
+The website should normally return `HTTP/1.1 200 OK`.
 
 If a service is not working, check its logs:
 
@@ -159,15 +144,29 @@ docker logs wordpress
 docker logs mariadb
 ```
 
-## 8. Saved Data
+## 6. Saved Data
 
-Website files and database data are stored on the virtual machine in:
+The website and database data are stored in:
 
 ```text
 /home/jmehmy/data/wordpress
 /home/jmehmy/data/database
 ```
 
-The data is kept when the containers are stopped, removed or rebuilt.
+The data is kept even when the containers are stopped, removed or rebuilt. It is also kept after restarting the virtual machine.
 
-It is also kept after restarting the virtual machine.
+To rebuild the project without deleting saved data:
+
+```bash
+make fclean
+make
+```
+
+To delete all saved data and start a fresh installation:
+
+```bash
+make fclean
+make dclean
+make
+```
+make dclean` permanently deletes the website files, database data, passwords and TLS files. Always stop the containers before using this command.
