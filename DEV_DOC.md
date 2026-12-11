@@ -269,15 +269,18 @@ curl -k -I https://jmehmy.42.fr
 
 Keep `NGINX_PORT=443` to follow the mandatory project requirements.
 
-7. Test Automatic Container Restart
+## 7. Test Automatic Container Restart
 All containers use the restart: on-failure policy. This means Docker automatically restarts a container if its main process crashes.
 
 Check the restart policy:
+```bash
 docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' nginx wordpress mariadb
+```
 
 Check the current restart count:
+```bash
 docker inspect -f '{{.RestartCount}}' nginx
-
+```
 After NGINX has been running for at least 10 seconds, simulate a crash by killing its main process:
 sudo kill -KILL "$(docker inspect -f '{{.State.Pid}}' nginx)"
 
@@ -295,7 +298,7 @@ Check the website:
 curl -k -I https://jmehmy.42.fr
 
 Warning: This test temporarily stops NGINX. Only perform it in the testing virtual machine.
-8. Test WordPress Connection to MariaDB
+## 8. Test WordPress Connection to MariaDB
 WordPress connects to MariaDB through the Docker network using the database user wpuser.
 
 Connect to MariaDB from inside the WordPress container:
