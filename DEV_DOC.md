@@ -41,17 +41,8 @@ inception/
     │   └── setup.sh
     └── requirements/
         ├── nginx/
-            └── conf/nginx.conf
-            └── tools/nginxscript.sh
-            └── Dockfile
         ├── wordpress/
-            └── /conf/www.conf
-            └── /tools/wp-config-create.sh
-            └── Dockfile
         └── mariadb/
-            └── conf/50-server.cnf
-            └── tools/create_db.sh
-            └── Dockfile
 ```
 
 Each service directory contains its own Dockerfile, configuration file and startup script.
