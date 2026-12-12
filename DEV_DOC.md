@@ -41,8 +41,17 @@ inception/
     │   └── setup.sh
     └── requirements/
         ├── nginx/
+            └── conf/nginx.conf
+            └── tools/nginxscript.sh
+            └── Dockfile
         ├── wordpress/
+            └── /conf/www.conf
+            └── /tools/wp-config-create.sh
+            └── Dockfile
         └── mariadb/
+            └── conf/50-server.cnf
+            └── tools/create_db.sh
+            └── Dockfile
 ```
 
 Each service directory contains its own Dockerfile, configuration file and startup script.
@@ -338,12 +347,5 @@ Test the database connection:
 SHOW DATABASES;
 SHOW TABLES;
 SELECT ID, user_login, user_email FROM wp_users;
-```
-Check the current database:
-
-List the WordPress tables:
-
-Check the WordPress users:
-
-Exit MariaDB:
 EXIT;
+```
