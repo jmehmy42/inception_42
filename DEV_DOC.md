@@ -160,7 +160,7 @@ Connect to MariaDB:
 docker exec -it mariadb mariadb -u root -p
 ```
 
-Use the password stored in `secrets/db_root_password.txt`.
+Use the password stored in `cat secrets/db_root_password.txt; echo`.
 
 Check the database:
 
@@ -327,19 +327,23 @@ docker exec -it wordpress mariadb -h mariadb -P 3306 -u wpuser -p wordpress
 ```
 
 Enter the password stored in:
-secrets/db_password.txt
+
+```bash
+cat secrets/db_password.txt; echo
+```
 
 Test the database connection:
-SELECT 1;
 
+```sql
+SHOW DATABASES;
+SHOW TABLES;
+SELECT ID, user_login, user_email FROM wp_users;
+```
 Check the current database:
-SELECT DATABASE();
 
 List the WordPress tables:
-SHOW TABLES;
 
 Check the WordPress users:
-SELECT ID, user_login, user_email FROM wp_users;
 
 Exit MariaDB:
 EXIT;
