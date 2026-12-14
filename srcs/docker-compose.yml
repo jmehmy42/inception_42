@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     container_name: nginx
     ports:
-      - "${NGINX_PORT}:443"
+      - "${HOST_PORT}:${CONTAINER_PORT}"
     volumes:
       - wordpress-volume:/var/www/html
     secrets:
@@ -14,6 +14,7 @@ services:
       - source: ssl_key
     environment:
       WP_PORT: ${WP_PORT}
+      CONTAINER_PORT: ${CONTAINER_PORT}
     depends_on:
       - wordpress
     networks:

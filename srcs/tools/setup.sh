@@ -46,7 +46,8 @@ generate_password "$SECRETS_DIR/wp_user_password.txt"
 # Create .env if missing
 if [ ! -f "$ENV_FILE" ]; then
     cat > "$ENV_FILE" <<EOF_ENV
-NGINX_PORT=443
+HOST_PORT=443
+CONTAINER_PORT=443
 WP_PORT=9000
 DB_PORT=3306
 
